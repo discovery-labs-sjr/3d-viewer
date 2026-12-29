@@ -64,3 +64,25 @@ footer{background:#090909}
  .story-head{display:block}.story-head h2,.design-section h2{font-size:clamp(56px,14vw,88px);margin-top:30px}
  .story-grid{grid-template-columns:1fr;gap:28px;margin-top:55px}.story-grid h3{margin:22px 0 8px}
 }
+
+/* Refinement pass — typography, hierarchy and motion */
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+:root{font-family:'Space Grotesk',Manrope,sans-serif;font-optical-sizing:auto}
+.hero h1{font-family:'Space Grotesk',sans-serif;font-weight:700;letter-spacing:-.115em;transform:scaleX(.94);transform-origin:left center;text-shadow:0 2px 0 #ffffff12}
+.hero-index{font-family:'DM Mono',monospace;font-weight:500}
+.intro{font-weight:500;letter-spacing:-.025em}
+.giant-type{font-family:'Space Grotesk',sans-serif;font-weight:700;letter-spacing:-.13em;opacity:.92}
+.viewer{isolation:isolate}
+.viewer:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 48%,transparent 36%,#0b0b0b18 78%,#0b0b0b48 100%);z-index:0}
+.viewer canvas{position:relative;z-index:1}
+.viewer-tag,.fullscreen,.viewer-tools{z-index:2}
+.nav-right a,.bag-button,.product-bar button,.actions button,.swatches button,.upload{transition:color .25s ease,background .25s ease,border-color .25s ease,transform .25s ease}
+.product-bar button:hover{transform:translateY(-2px);background:#fff}
+.hotspot{animation:hotspotPulse 3s ease-in-out infinite}
+.hotspot-active{animation:none}
+@keyframes hotspotPulse{0%,100%{box-shadow:0 0 0 4px #ffffff20,0 0 0 0 #ffffff00}50%{box-shadow:0 0 0 7px #ffffff12,0 0 20px 3px #ffffff25}}
+.story-grid article{transition:transform .35s ease,border-color .35s ease}
+.story-grid article:hover{transform:translateY(-5px);border-color:#d78c52}
+.hero .hero-meta span:last-child{animation:hintDrift 2.8s ease-in-out infinite}
+@keyframes hintDrift{0%,100%{opacity:.7;transform:translateX(0)}50%{opacity:1;transform:translateX(5px)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
