@@ -1,61 +1,103 @@
-import React, { Suspense, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { ContactShadows, Environment, Html, OrbitControls, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import './style.css';
 
-function Headphones({ color = '#c6c9ce', exploded = false }) {
-  const group = useRef();
-  const material = useMemo(() => new THREE.MeshStandardMaterial({ color, metalness: .82, roughness: .22 }), [color]);
-  const dark = useMemo(() => new THREE.MeshStandardMaterial({ color: '#17191e', metalness: .28, roughness: .48 }), []);
-  useFrame((_, delta) => { if (group.current) group.current.rotation.y += delta * .12; });
-  return <group ref={group} rotation={[0, -.18, 0]}>
-    <mesh position={[0, 1.05 + (exploded ? .28 : 0), 0]} rotation={[0, 0, Math.PI]} material={material}>
-      <torusGeometry args={[1.18, .105, 18, 96, Math.PI]} />
-    </mesh>
-    {[-1, 1].map((side) => <group key={side} position={[side * 1.12 + (exploded ? side * .32 : 0), .05, 0]}>
-      <mesh material={material}><boxGeometry args={[.22, .95, .24]} /></mesh>
-      <mesh position={[0, -.48, 0]} material={material}><boxGeometry args={[.48, .72, .42]} /></mesh>
-      <mesh position={[0, -.48, .22]} material={dark}><boxGeometry args={[.36, .57, .08]} /></mesh>
-      <mesh position={[0, -.48, .27]} material={dark}><boxGeometry args={[.25, .43, .035]} /></mesh>
-    </group>)}
-    <mesh position={[0, 1.05 + (exploded ? .28 : 0), 0]} material={dark}><torusGeometry args={[1.08, .045, 12, 96, Math.PI]} /></mesh>
+const FINISHES = {
+  silver: { color: '#cbd0d7', metalness: .92, roughness: .2 },
+  midnight: { color: '#303b4b', metalness: .72, roughness: .29 },
+  bronze: { color: '#b98550', metalness: .86, roughness: .24 }
+};
+
+function spring(ref, open, axis, amount) {
+  const velocity = useRef(0);
+  useFrame((_, delta) => {
+    if (!ref.current) return;
+    const dt = Math.min(delta, .04);
+    const target = open ? amount : 0;
+    velocity.current += ((target - ref.current.position[axis]) * 95 - velocity.current * 15) * dt;
+    ref.current.position[axis] += velocity.current * dt;
+  });
+}
+
+function Hotspot({ position, title, detail, active, onClick, number }) {
+  return <Html position={position} center distanceFactor={7} style={{ pointerEvents: 'auto' }}>
+    <button className={'hotspot ' + (active ? 'hotspot-active' : '')} onClick={onClick} aria-label={title}>
+      {number}{active && <span className="hotspot-card"><b>{title}</b><small>{detail}</small></span>}
+    </button>
+  </Html>;
+}
+
+function Headphones({ finish, exploded, activeHotspot, setActiveHotspot, scroll }) {
+  const band = useRef(), left = useRef(), right = useRef();
+  const style = FINISHES[finish];
+  const shell = useMemo(() => new THREE.MeshPhysicalMaterial({ color: style.color, metalness: style.metalness, roughness: style.roughness, clearcoat: .9, clearcoatRoughness: .16, reflectivity: 1 }), [style]);
+  const cushion = useMemo(() => new THREE.MeshStandardMaterial({ color: '#171a20', metalness: .12, roughness: .84 }), []);
+  const inner = useMemo(() => new THREE.MeshStandardMaterial({ color: '#090b0f', metalness: .25, roughness: .58 }), []);
+  spring(left, exploded, 'x', -.48); spring(right, exploded, 'x', .48);
+  spring(left, exploded, 'y', -.24); spring(right, exploded, 'y', -.24);
+  useFrame(() => { if (band.current) { band.current.rotation.y = Math.sin(scroll * Math.PI * 1.7) * .28; band.current.rotation.x = Math.sin(scroll * Math.PI) * .07; } });
+  return <group rotation={[0, -.12, 0]} scale={.92}>
+    <group ref={band}>
+      <mesh position={[0, 1.03, 0]} rotation={[0, 0, Math.PI]} material={shell}><torusGeometry args={[1.12, .105, 24, 128, Math.PI]} /></mesh>
+      <mesh position={[0, 1.03, -.015]} rotation={[0, 0, Math.PI]} material={cushion}><torusGeometry args={[1.02, .045, 16, 128, Math.PI]} /></mesh>
+    </group>
+    <group ref={left} position={[-1.08, -.02, 0]}>
+      <mesh position={[0, .38, 0]} material={shell}><boxGeometry args={[.18, .68, .2]} /></mesh>
+      <mesh position={[0, -.04, .03]} material={shell}><boxGeometry args={[.28, .14, .25]} /></mesh>
+      <mesh position={[0, -.43, .02]} rotation={[0, 0, -.08]} material={shell}><capsuleGeometry args={[.32, .42, 8, 24]} /></mesh>
+      <mesh position={[0, -.43, .205]} material={cushion}><cylinderGeometry args={[.255, .255, .12, 48]} /></mesh>
+      <mesh position={[0, -.43, .275]} rotation={[Math.PI / 2, 0, 0]} material={inner}><cylinderGeometry args={[.19, .19, .035, 48]} /></mesh>
+    </group>
+    <group ref={right} position={[1.08, -.02, 0]}>
+      <mesh position={[0, .38, 0]} material={shell}><boxGeometry args={[.18, .68, .2]} /></mesh>
+      <mesh position={[0, -.04, .03]} material={shell}><boxGeometry args={[.28, .14, .25]} /></mesh>
+      <mesh position={[0, -.43, .02]} rotation={[0, 0, .08]} material={shell}><capsuleGeometry args={[.32, .42, 8, 24]} /></mesh>
+      <mesh position={[0, -.43, .205]} material={cushion}><cylinderGeometry args={[.255, .255, .12, 48]} /></mesh>
+      <mesh position={[0, -.43, .275]} rotation={[Math.PI / 2, 0, 0]} material={inner}><cylinderGeometry args={[.19, .19, .035, 48]} /></mesh>
+    </group>
+    <Hotspot number="01" position={[-1.45, -.42, .38]} title="Memory foam" detail="Soft acoustic cushions for long listening sessions." active={activeHotspot === 1} onClick={() => setActiveHotspot(activeHotspot === 1 ? null : 1)} />
+    <Hotspot number="02" position={[1.42, -.42, .38]} title="Precision driver" detail="A tuned driver chamber for detailed sound." active={activeHotspot === 2} onClick={() => setActiveHotspot(activeHotspot === 2 ? null : 2)} />
+    <Hotspot number="03" position={[0, 1.35, .08]} title="Flex headband" detail="A lightweight frame designed for a balanced fit." active={activeHotspot === 3} onClick={() => setActiveHotspot(activeHotspot === 3 ? null : 3)} />
   </group>;
 }
 
-function UploadedModel({ url }) {
+function UploadedModel({ url, finish }) {
   const { scene } = useGLTF(url);
-  return <primitive object={scene.clone()} />;
+  const clone = useMemo(() => {
+    const copy = scene.clone(true), palette = FINISHES[finish];
+    copy.traverse(obj => { if (obj.isMesh && obj.material) (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach(m => {
+      if (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) { m.metalness = Math.max(m.metalness || 0, palette.metalness * .55); m.roughness = Math.min(m.roughness || .5, palette.roughness + .2); m.needsUpdate = true; }
+    }); });
+    return copy;
+  }, [scene, finish]);
+  return <primitive object={clone} />;
+}
+
+function CameraRig({ controls, zoom }) {
+  useFrame(({ camera }) => { camera.position.lerp(new THREE.Vector3(0, .05, zoom), .09); if (controls.current) controls.current.target.lerp(new THREE.Vector3(0, 0, 0), .09); });
+  return null;
 }
 
 function App() {
-  const [finish, setFinish] = useState('silver');
-  const [exploded, setExploded] = useState(false);
-  const [modelUrl, setModelUrl] = useState(null);
-  const [modelName, setModelName] = useState('Studio Headphones');
-  const [error, setError] = useState('');
-  const [zoom, setZoom] = useState(5.2);
-  const color = finish === 'silver' ? '#c6c9ce' : finish === 'midnight' ? '#303846' : '#b78b58';
-  const input = useRef(null);
-  const openFile = (file) => {
-    if (!file) return;
-    if (!/\.(glb|gltf)$/i.test(file.name)) { setError('Choisis un fichier .glb ou .gltf.'); return; }
-    if (modelUrl) URL.revokeObjectURL(modelUrl);
-    setModelUrl(URL.createObjectURL(file));
-    setModelName(file.name.replace(/\.(glb|gltf)$/i, ''));
-    setError('');
-    setExploded(false);
-  };
+  const [finish, setFinish] = useState('silver'), [exploded, setExploded] = useState(false);
+  const [modelUrl, setModelUrl] = useState(null), [modelName, setModelName] = useState('Studio Headphones');
+  const [error, setError] = useState(''), [zoom, setZoom] = useState(5.1), [activeHotspot, setActiveHotspot] = useState(null), [scroll, setScroll] = useState(0);
+  const input = useRef(null), controls = useRef();
+  useEffect(() => { const onScroll = () => setScroll(Math.min(1, window.scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight))); window.addEventListener('scroll', onScroll, { passive: true }); onScroll(); return () => window.removeEventListener('scroll', onScroll); }, []);
+  useEffect(() => () => { if (modelUrl) URL.revokeObjectURL(modelUrl); }, [modelUrl]);
+  const openFile = file => { if (!file) return; if (!/\.(glb|gltf)$/i.test(file.name)) { setError('Choisis un fichier .glb ou .gltf.'); return; } setModelUrl(URL.createObjectURL(file)); setModelName(file.name.replace(/\.(glb|gltf)$/i, '')); setError(''); setExploded(false); setActiveHotspot(null); };
   const fullscreen = () => document.querySelector('.viewer')?.requestFullscreen?.();
   return <main>
     <nav className="nav"><a className="brand" href="#">3D<span>VIEWER</span></a><div className="nav-right"><span className="live-dot"/> INTERACTIVE SHOWROOM <button className="upload top-upload" onClick={() => input.current?.click()}>＋ Import model</button></div></nav>
     <input ref={input} hidden type="file" accept=".glb,.gltf,model/gltf-binary,model/gltf+json" onChange={e => openFile(e.target.files?.[0])}/>
     <section className="hero">
       <div className="hero-copy"><p className="eyebrow">A NEW DIMENSION OF PRODUCT</p><h1>See it.<br/><em>Feel it.</em></h1><p className="intro">Explore every angle. Discover every detail.<br/>A more immersive way to experience design.</p><div className="hero-meta"><span>01 / PRODUCT EXPERIENCE</span><span>DRAG TO EXPLORE ↗</span></div></div>
-      <div className="hero-stage"><div className="giant-type">FORM<br/>MEETS<br/>FEELING</div><div className="viewer"><Canvas camera={{position:[0,0,zoom],fov:38}} gl={{antialias:true, alpha:true}} dpr={[1,2]}><color attach="background" args={['#101216']}/><ambientLight intensity={.7}/><spotLight position={[4,6,5]} intensity={90} angle={.45} penumbra={1}/><pointLight position={[-4,1,-3]} intensity={35} color="#7e9bc5"/><Suspense fallback={<Html center><span className="loading">Loading 3D…</span></Html>}><Environment preset="studio"/>{modelUrl ? <UploadedModel url={modelUrl}/> : <Headphones color={color} exploded={exploded}/>}<ContactShadows position={[0,-1.5,0]} opacity={.45} scale={5} blur={2.5}/></Suspense><OrbitControls makeDefault enablePan={false} minDistance={3.4} maxDistance={8} autoRotate={false}/></Canvas><div className="viewer-tag"><span/> LIVE 3D VIEW</div><button className="fullscreen" onClick={fullscreen} aria-label="Plein écran">⛶</button></div><div className="stage-caption"><span>{modelName}</span><span>360° / INTERACTIVE</span></div></div>
+      <div className="hero-stage"><div className="giant-type">FORM<br/>MEETS<br/>FEELING</div><div className="viewer"><Canvas camera={{position:[0,0,5.1],fov:38}} gl={{antialias:true, alpha:true}} dpr={[1,2]}><color attach="background" args={['#101216']}/><ambientLight intensity={.42}/><hemisphereLight args={['#dce7ff','#10131a',.8]}/><spotLight position={[4,5,4]} intensity={105} angle={.42} penumbra={1} color="#fff0dc"/><pointLight position={[-4,1,-3]} intensity={42} color="#789bd2"/><pointLight position={[0,3,-4]} intensity={65} color="#b7c9ff"/><Suspense fallback={<Html center><span className="loading">Loading 3D…</span></Html>}><Environment preset="studio"/>{modelUrl ? <UploadedModel url={modelUrl} finish={finish}/> : <Headphones finish={finish} exploded={exploded} activeHotspot={activeHotspot} setActiveHotspot={setActiveHotspot} scroll={scroll}/>}<ContactShadows position={[0,-1.55,0]} opacity={.5} scale={5} blur={2.5}/></Suspense><OrbitControls ref={controls} makeDefault enablePan={false} minDistance={2.3} maxDistance={8} enableDamping dampingFactor={.08}/><CameraRig controls={controls} zoom={zoom}/></Canvas><div className="viewer-tag"><span/> LIVE 3D VIEW</div><button className="fullscreen" onClick={fullscreen} aria-label="Plein écran">⛶</button><div className="viewer-tools"><button onClick={() => setZoom(z => Math.max(2.5, z - .55))}>＋</button><button onClick={() => setZoom(z => Math.min(8, z + .55))}>−</button></div></div><div className="stage-caption"><span>{modelName}</span><span>360° / INTERACTIVE</span></div></div>
     </section>
-    <section className="controls"><div className="control-block"><p className="control-label">01 — FINISH</p><div className="swatches"><button className={finish==='silver'?'active':''} onClick={()=>setFinish('silver')}><i className="silver"/>Silver</button><button className={finish==='midnight'?'active':''} onClick={()=>setFinish('midnight')}><i className="midnight"/>Midnight</button><button className={finish==='bronze'?'active':''} onClick={()=>setFinish('bronze')}><i className="bronze"/>Warm bronze</button></div></div><div className="control-block"><p className="control-label">02 — EXPLORE</p><div className="actions"><button className={exploded?'selected':''} onClick={()=>setExploded(v=>!v)}>◇ {exploded?'Reassemble':'Exploded view'}</button><button onClick={()=>setZoom(z=>Math.max(3.4,z-.6))}>＋ Zoom</button><button onClick={()=>setZoom(z=>Math.min(8,z+.6))}>－ Zoom</button></div></div><div className="control-block import-block"><p className="control-label">03 — YOUR OBJECT</p><button className="upload" onClick={()=>input.current?.click()}>↑ Import GLB / GLTF</button>{error && <p className="error">{error}</p>}</div></section>
+    <section className="controls"><div className="control-block"><p className="control-label">01 — FINISH</p><div className="swatches"><button className={finish==='silver'?'active':''} onClick={()=>setFinish('silver')}><i className="silver"/>Silver</button><button className={finish==='midnight'?'active':''} onClick={()=>setFinish('midnight')}><i className="midnight"/>Midnight</button><button className={finish==='bronze'?'active':''} onClick={()=>setFinish('bronze')}><i className="bronze"/>Warm bronze</button></div></div><div className="control-block"><p className="control-label">02 — EXPLORE</p><div className="actions"><button className={exploded?'selected':''} onClick={()=>setExploded(v=>!v)}>◇ {exploded?'Reassemble':'Exploded view'}</button><button onClick={()=>setZoom(z=>Math.max(2.5,z-.55))}>＋ Macro zoom</button><button onClick={()=>{setZoom(5.1);setActiveHotspot(null)}}>↺ Reset view</button></div></div><div className="control-block import-block"><p className="control-label">03 — YOUR OBJECT</p><button className="upload" onClick={()=>input.current?.click()}>↑ Import GLB / GLTF</button>{error && <p className="error">{error}</p>}<p className="hint">Hotspots disponibles sur le modèle démo.</p></div></section>
     <section className="bottom"><div><span className="eyebrow">DESIGNED TO BE EXPLORED</span><h2>Not just seen.<br/><em>Experienced.</em></h2></div><p>Bring your 3D creations to life in a focused, cinematic space. Rotate, inspect and discover your model from every perspective.</p><span className="bottom-index">3D / 001</span></section>
     <footer><span>© 2026 3D VIEWER</span><span>BUILT FOR THE CURIOUS <b>✳</b></span></footer>
   </main>;
