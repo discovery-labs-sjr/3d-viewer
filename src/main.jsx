@@ -77,7 +77,7 @@ function UploadedModel({ url, finish }) {
 }
 
 function CameraRig({ controls, zoom }) {
-  useFrame(({ camera }) => { camera.position.lerp(new THREE.Vector3(0, .05, zoom), .09); if (controls.current) controls.current.target.lerp(new THREE.Vector3(0, 0, 0), .09); });
+  useFrame(({ camera }) => { camera.position.lerp(camera.position.clone().normalize().multiplyScalar(zoom), .09); if (controls.current) controls.current.target.lerp(new THREE.Vector3(0, 0, 0), .09); });
   return null;
 }
 
